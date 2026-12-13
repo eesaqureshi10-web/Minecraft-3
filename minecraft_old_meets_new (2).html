@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Minecraft: Old Meets New</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial;color:#fff}button,select{padding:9px;margin:3px;background:#555;color:white;border:2px solid #aaa;border-radius:5px}#menu,#maker{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:5}.panel{background:#292929;border:3px solid #888;padding:18px;border-radius:9px;text-align:center;width:min(94vw,430px);max-height:90vh;overflow:auto}#maker{display:none;z-index:6}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:2px 2px #222}#info{position:absolute;top:8px;left:8px;background:#0009;padding:8px;border-radius:6px;font-size:12px}#cross{position:absolute;top:50%;left:50%;font-size:25px}#hotbar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:3px}.slot{background:#333d;border:2px solid #aaa;padding:10px 5px;font-size:10px}.selected{border:3px solid white}#help{position:absolute;bottom:62px;left:8px;background:#0009;padding:6px;font-size:11px}#powers{position:fixed;left:8px;top:65px;display:flex;flex-direction:column;gap:3px;pointer-events:auto}#powers button{font-size:11px;margin:0;padding:6px;background:#33204c}#mobile{display:none;position:fixed;right:6px;bottom:8px;width:175px;flex-wrap:wrap;pointer-events:auto}#mobile button{width:52px;height:43px;margin:2px;padding:2px}@media(pointer:coarse){#mobile{display:flex}#help{max-width:43vw}}
+</style></head><body>
+<div id="menu"><div class="panel"><h1>⛏ Minecraft: Old Meets New</h1><p>Expanded 3D prototype</p><label>Game mode </label><select id="mode"><option>Survival</option><option>Creative</option></select><br><button id="start">Create World</button><p style="font-size:12px">Classic brick pyramid • blocks • mobs • Crimson Star farming • Eesa powers</p></div></div>
+<div id="maker"><div class="panel"><h2>Crimson Star Power Maker</h2><p>Input: <b>1 Crimson Star</b></p><p>Output: <b>10 Bottles of Cursed Power</b></p><button id="convert">Convert 1 Crimson Star</button><button id="closeMaker">Close</button><p id="makerMsg">Two-slot machine: input → output.</p></div></div>
+<div id="hud"><div id="info">Mode: <span id="modeName">Survival</span> | <span id="dimension">Overworld</span><br>Selected: <span id="blockName">Grass</span> | ⭐ <span id="starCount">0</span> | Seeds: <span id="seedCount">2</span> | Cursed bottles: <span id="bottleCount">0</span></div><div id="cross">+</div><div id="help">WASD move · Mouse look · Space jump<br>Left click mine · Right click place · 1–5 select<br>E: Power Maker · N: Nether</div><div id="hotbar"></div></div>
+<div id="powers"><button data-power="Spirit Control">Spirit Control</button><button data-power="Copy Technique">Copy Technique</button><button data-power="Sky Art">Sky Art</button><button data-power="Green Hollow">Green Hollow</button><button data-power="Heavenly Restriction">Heavenly Restriction</button><button data-power="Formula Power X">Formula Power X</button></div>
+<div id="mobile"><button id="forward">▲</button><button id="left">◀</button><button id="jump">JUMP</button><button id="right">▶</button><button id="back">▼</button><button id="mine">MINE</button><button id="place">PLACE</button><button id="farm">PLANT</button></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x87ceeb);scene.fog=new THREE.Fog(0x87ceeb,25,95);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,160);
+const renderer=new THREE.WebGLRenderer({antialias:false});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x657744,2));const sun=new THREE.DirectionalLight(0xffffff,1.25);sun.position.set(-20,40,10);scene.add(sun);
+const colors={Grass:0x65a83e,Dirt:0x80502d,Stone:0x888888,Wood:0x80552e,Leaves:0x286b2b,Brick:0x9c4935,SoulSand:0x55402d,'Red Lava':0x9d102f,CrimsonStar:0x9b174e,Plant:0xb42d56,Ore:0x6f183e};
+const cube=new THREE.BoxGeometry(1,1,1),blocks=new Map(),objects=[],chunks=new Set(),crops=new Map(),mobs=[];
+const key=(x,y,z)=>x+','+y+','+z;
+let mode='Survival',started=false,selected=0,items=['Grass','Dirt','Stone','Wood','Brick'],inventory={CrimsonStar:0,Seeds:2,Bottles:0,BoneMeal:0,SoulSand:0},dimension='Overworld',night=false;
+function add(x,y,z,type){let m=new THREE.Mesh(cube,new THREE.MeshLambertMaterial({color:colors[type]||0xffffff}));m.position.set(x,y,z);m.userData={x,y,z,type};scene.add(m);blocks.set(key(x,y,z),m);objects.push(m);return m}
+function remove(m){scene.remove(m);blocks.delete(key(m.userData.x,m.userData.y,m.userData.z));let i=objects.indexOf(m);if(i>=0)objects.splice(i,1)}
+function height(x,z){return Math.floor(2+Math.sin(x*.22)*1.2+Math.cos(z*.19)*1.1)}
+function chunk(cx,cz){let id=cx+','+cz;if(chunks.has(id))return;chunks.add(id);for(let x=cx*12;x<cx*12+12;x++)for(let z=cz*12;z<cz*12+12;z++){let h=height(x,z);for(let y=0;y<=h;y++)add(x,y,z,y===h?'Grass':y>h-3?'Dirt':'Stone');if(Math.abs(x)>3&&Math.abs(z)>3&&Math.random()<.025){for(let y=1;y<=3;y++)add(x,h+y,z,'Wood');for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=2;dy<=4;dy++)if(Math.random()>.2)add(x+dx,h+dy,z+dz,'Leaves')}}}
+for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)chunk(x,z);
+// Giant classic brick pyramid at spawn
+for(let layer=0;layer<8;layer++){let r=8-layer,y=height(0,0)+1+layer;for(let x=-r;x<=r;x++)for(let z=-r;z<=r;z++)if(Math.abs(x)===r||Math.abs(z)===r||layer===0)add(x,y,z,'Brick')}
+const player={p:new THREE.Vector3(0,height(0,0)+10,0),yaw:0,pitch:0,vy:0,ground:false},keys={},touch={};
+function hotbar(){let h=document.getElementById('hotbar');h.innerHTML='';items.forEach((v,i)=>{let d=document.createElement('div');d.className='slot '+(i===selected?'selected':'');d.textContent=(i+1)+' '+v;h.appendChild(d)})}hotbar();
+function hud(){document.getElementById('modeName').textContent=mode;document.getElementById('dimension').textContent=dimension;document.getElementById('starCount').textContent=inventory.CrimsonStar;document.getElementById('seedCount').textContent=inventory.Seeds;document.getElementById('bottleCount').textContent=inventory.Bottles;document.getElementById('blockName').textContent=items[selected]}
+document.getElementById('start').onclick=()=>{mode=document.getElementById('mode').value;started=true;document.getElementById('menu').style.display='none';renderer.domElement.requestPointerLock?.();hud()};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('keydown',e=>{keys[e.code]=true;if(/^Digit[1-5]$/.test(e.code)){selected=+e.code.slice(5)-1;hotbar();hud()}if(e.code==='KeyE')document.getElementById('maker').style.display='grid';if(e.code==='KeyN')toggleNether()});addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){player.yaw-=e.movementX*.002;player.pitch=Math.max(-1.4,Math.min(1.4,player.pitch-e.movementY*.002))}});
+renderer.domElement.addEventListener('click',()=>{if(started&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
+let ray=new THREE.Raycaster();function aimed(){ray.setFromCamera(new THREE.Vector2(0,0),camera);return ray.intersectObjects(objects,false)[0]}
+function mine(){let h=aimed();if(!h)return;let t=h.object.userData.type;if(t==='CrimsonStar'){inventory.CrimsonStar++;hud()}if(t==='Plant'){inventory.CrimsonStar++;inventory.Seeds++;hud()}remove(h.object)}
+function place(){let h=aimed();if(!h)return;let p=h.object.position.clone().add(h.face.normal),x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);if(blocks.has(key(x,y,z)))return;add(x,y,z,items[selected])}
+addEventListener('contextmenu',e=>e.preventDefault());addEventListener('mousedown',e=>{if(started){if(e.button===0)mine();if(e.button===2)place()}});
+function bind(id,k){let el=document.getElementById(id);el.addEventListener('touchstart',e=>{e.preventDefault();touch[k]=true},{passive:false});el.addEventListener('touchend',()=>touch[k]=false)}
+[['forward','KeyW'],['back','KeyS'],['left','KeyA'],['right','KeyD'],['jump','Space']].forEach(v=>bind(...v));document.getElementById('mine').onclick=mine;document.getElementById('place').onclick=place;
+// Simple mobs: roaming blocky slimes, harmless in this prototype
+function spawnMob(x,z){let m=new THREE.Mesh(new THREE.BoxGeometry(.8,.8,.8),new THREE.MeshLambertMaterial({color:0x54b84b}));m.position.set(x,height(x,z)+.6,z);scene.add(m);m.userData={dx:Math.random()-.5,dz:Math.random()-.5};mobs.push(m)}
+for(let i=0;i<8;i++)spawnMob(Math.random()*35-17,Math.random()*35-17);
+function plant(){let h=aimed();if(!h||inventory.Seeds<1)return;let p=h.object.position,x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);if(h.object.userData.type!=='SoulSand')return;inventory.Seeds--;let crop=add(x,y+1,z,'Plant');crops.set(key(x,y+1,z),{mesh:crop,age:0});hud()}
+document.getElementById('farm').onclick=plant;
+// Power Maker: station is available with E key in this prototype; conversion is exactly 1 star to 10 bottles.
+document.getElementById('convert').onclick=()=>{if(inventory.CrimsonStar>0){inventory.CrimsonStar--;inventory.Bottles+=10;document.getElementById('makerMsg').textContent='Converted: 1 Crimson Star → 10 Bottles of Cursed Power.';hud()}else document.getElementById('makerMsg').textContent='You need a Crimson Star first.'};
+document.getElementById('closeMaker').onclick=()=>document.getElementById('maker').style.display='none';
+// Eesa powers are selectable from the start; they trigger visual effects around the player.
+document.querySelectorAll('[data-power]').forEach(b=>b.onclick=()=>{let name=b.dataset.power;let c=name==='Green Hollow'?0x26e85d:name==='Sky Art'?0xff6633:name==='Spirit Control'?0x9a66ff:0x44ddff;let orb=new THREE.Mesh(new THREE.SphereGeometry(name==='Heavenly Restriction'?1.6:.8,12,8),new THREE.MeshBasicMaterial({color:c,wireframe:true}));orb.position.copy(player.p);scene.add(orb);setTimeout(()=>scene.remove(orb),1800);if(name==='Sky Art'){let rock=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshBasicMaterial({color:0xff5522}));rock.position.set(player.p.x+2,player.p.y+7,player.p.z-4);scene.add(rock);setTimeout(()=>scene.remove(rock),1400)}});
+function toggleNether(){dimension=dimension==='Overworld'?'Nether':'Overworld';scene.background=new THREE.Color(dimension==='Nether'?0x35131e:0x87ceeb);scene.fog.color.copy(scene.background);if(dimension==='Nether'){for(let x=-9;x<=9;x++)for(let z=-9;z<=9;z++)if(Math.random()<.22)add(x,1,z,'Red Lava')}hud()}
+function update(){let f=(keys.KeyW||touch.KeyW?1:0)-(keys.KeyS||touch.KeyS?1:0),s=(keys.KeyD||touch.KeyD?1:0)-(keys.KeyA||touch.KeyA?1:0),forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),right=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));player.p.addScaledVector(forward,f*.13);player.p.addScaledVector(right,s*.13);
+if(mode==='Creative'){if(keys.Space||touch.Space)player.p.y+=.13;if(keys.ShiftLeft)player.p.y-=.13}else{if((keys.Space||touch.Space)&&player.ground){player.vy=.22;player.ground=false}player.vy-=.012;player.p.y+=player.vy;let floor=height(Math.round(player.p.x),Math.round(player.p.z))+2;if(player.p.y<floor){player.p.y=floor;player.vy=0;player.ground=true}}
+let cx=Math.floor(player.p.x/12),cz=Math.floor(player.p.z/12);for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)chunk(x,z);
+camera.position.copy(player.p);camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
+mobs.forEach(m=>{m.position.x+=m.userData.dx*.008;m.position.z+=m.userData.dz*.008;if(Math.random()<.01){m.userData.dx=Math.random()-.5;m.userData.dz=Math.random()-.5}});
+}
+function loop(){requestAnimationFrame(loop);if(started)update();renderer.render(scene,camera)}loop();
+</script></body></html>
